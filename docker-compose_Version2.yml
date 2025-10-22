@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  mongo:
+    image: mongo:6.0
+    container_name: agritech_mongo
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: agritech
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: agritech_backend
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      - MONGODB_URI=mongodb://mongo:27017/agritech
+      - IMAGE_SERVICE_URL=http://image_service:8001
+      - API_PORT=4000
+    depends_on:
+      - mongo
+      - image_service
+    volumes:
+      - ./backend:/usr/src/app
+    networks:
+      - agri_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: agritech_frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    environment:
+      - VITE_API_URL=http://localhost:4000
+    depends_on:
+      - backend
+    networks:
+      - agri_net
+
+  image_service:
+    build:
+      context: ./image_service
+      dockerfile: Dockerfile
+    container_name: agritech_image_service
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    networks:
+      - agri_net
+    volumes:
+      - ./image_service:/usr/src/app
+
+volumes:
+  mongo-data:
+
+networks:
+  agri_net:
+    driver: bridge

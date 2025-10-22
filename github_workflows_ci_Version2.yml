@@ -1,0 +1,71 @@
+# GitHub Actions: CI - install deps, build frontend, build Docker images
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BACKEND_IMAGE: agritech/backend:${{ github.sha }}
+      FRONTEND_IMAGE: agritech/frontend:${{ github.sha }}
+      IMAGESVC_IMAGE: agritech/image_service:${{ github.sha }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install & build frontend
+        working-directory: ./frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: 3.11
+
+      - name: Install image service dependencies
+        working-directory: ./image_service
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Install backend deps
+        working-directory: ./backend
+        run: |
+          npm ci
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker images
+        uses: docker/build-push-action@v5
+        with:
+          push: false
+          builder: default
+          tags: |
+            ${{ env.BACKEND_IMAGE }}
+            ${{ env.FRONTEND_IMAGE }}
+            ${{ env.IMAGESVC_IMAGE }}
+          build-args: |
+            NODE_ENV=production
+
+      - name: Upload artifacts (frontend build)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: ./frontend/dist

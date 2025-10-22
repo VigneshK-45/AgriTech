@@ -1,0 +1,22 @@
+# backend/Dockerfile
+FROM node:18-alpine AS build
+
+WORKDIR /usr/src/app
+
+COPY package*.json ./
+RUN npm ci --production
+
+COPY . .
+
+FROM node:18-alpine AS runtime
+WORKDIR /usr/src/app
+
+COPY --from=build /usr/src/app/node_modules ./node_modules
+COPY --from=build /usr/src/app ./
+
+ENV NODE_ENV=production
+ENV API_PORT=4000
+
+EXPOSE 4000
+
+CMD ["node", "src/index.js"]
